@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>three.js Live Link to Blender: demo</title>
+<style>
+  html,body{margin:0;height:100%;background:#15171b;color:#e8e8e8;font:14px/1.4 system-ui,sans-serif}
+  #ui{position:absolute;left:12px;top:12px;background:#000a;padding:10px 12px;border-radius:8px;max-width:360px}
+  #ui b{color:#ff8a1f} label{cursor:pointer} #st{margin-left:6px}
+  #ui p{margin:6px 0 0;color:#aaa;font-size:12px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="ui">
+  <b>three.js Live Link</b> &middot; demo<br>
+  <label><input type="checkbox" id="live"> Live link to Blender</label><span id="st">off</span>
+  <p>In Blender: install <i>threejs_live_link.py</i>, press N, open the Live Link tab and click Start live link.
+  Then tick the box and orbit here (drag, scroll). Blender's LIVE_camera follows, with the two stand-ins.</p>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { LiveLink, objectMessage } from '../threejs/live-link.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(devicePixelRatio);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x15171b);
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 200);
+camera.filmGauge = 36; // full-frame width, so Blender gets a 36 mm sensor
+camera.position.set(4, 1.7, 5);
+const controls = new OrbitControls(camera, renderer.domElement); controls.target.set(0, 1, 0); controls.update();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 2); sun.position.set(3, 6, 2); scene.add(sun);
+scene.add(new THREE.GridHelper(20, 20, 0x666666, 0x333333));
+
+// stand-ins: a 1.75 m figure facing -Z (north) and a 1 m box
+const mat = new THREE.MeshStandardMaterial({ color: 0xbfbfbf, roughness: 0.8 });
+const actor = new THREE.Group(); actor.name = 'actor_1';
+const add = (g, x, y, z) => { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); actor.add(m); };
+add(new THREE.SphereGeometry(0.115), 0, 1.64, 0);
+add(new THREE.CylinderGeometry(0.17, 0.17, 0.56), 0, 1.22, 0);
+add(new THREE.CylinderGeometry(0.07, 0.07, 0.94), -0.09, 0.47, 0); add(new THREE.CylinderGeometry(0.07, 0.07, 0.94), 0.09, 0.47, 0);
+add(new THREE.SphereGeometry(0.03), 0, 1.64, -0.13); // nose
+actor.rotation.y = 0.6; scene.add(actor);
+const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xff8a1f }));
+box.name = 'box_1'; box.position.set(-1.6, 0.5, -0.8); scene.add(box);
+
+const st = document.getElementById('st');
+const link = new LiveLink({
+  camera,
+  focusDistance: () => camera.position.distanceTo(controls.target),
+  objects: () => [
+    objectMessage(actor, { id: 'actor_1', kind: 'mannequin', heightM: 1.75 }),
+    // box origin is its centre in three.js; the add-on's box sits on its base, so send the base point
+    { ...objectMessage(box, { id: 'box_1', kind: 'box', sizeM: [1, 1, 1] }), location_blender: [box.position.x, -box.position.z, 0] },
+  ],
+  onStatus: s => { st.textContent = s; st.style.color = s === 'linked' ? '#5fd38d' : s === 'off' ? '' : '#ff6b4b'; },
+});
+document.getElementById('live').addEventListener('change', e => e.target.checked ? link.start() : link.stop());
+
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>
